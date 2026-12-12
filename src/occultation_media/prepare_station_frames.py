@@ -56,25 +56,46 @@ class StationFrames:
         if not np.isfinite([tolerance, offset_s]).all() or tolerance < 0:
             raise ValueError('Timing tolerance and saved clock correction must be finite')
         offset = np.timedelta64(round(offset_s*1e9), 'ns')
+        audit = None
+        if cfg.get('calibrated_time_audit'):
+            from .read_calibrated_curve import read_time_audit
+            audit = read_time_audit(cfg)
+            if offset_s != 0 or cfg.get('source_first_frame') != 0:
+                raise ValueError('Calibrated audit requires original frame IDs and no scalar clock offset')
         automatic=kind=='FITS' or cfg.get('source_first_frame','auto')=='auto'
         indices = list(range(self.reader.count)) if automatic else [r.frame-cfg['source_first_frame'] for r in rows]
         if any(i<0 or i>=self.reader.count for i in indices): raise ValueError('Source frame mapping out of range')
         timing = source_timing(self.reader, cfg, indices)
         times = np.array([timing[i][0] for i in indices])
         if any(b<=a for a,b in zip(times,times[1:])): raise ValueError('Source UTC must strictly increase')
+        expected_times = [r.utc+offset for r in rows]
+        if audit is not None:
+            from .utc_conventions import midpoint
+            expected_times = []
+            for row in rows:
+                record = audit.get(row.frame)
+                if record is None or record['corrected_start'] is None:
+                    raise ValueError('Missing verified frame time audit')
+                if row.utc != midpoint(record['corrected_start'], record['exposure_s'], 'start'):
+                    raise ValueError('Curve midpoint differs from calibrated time audit')
+                expected_times.append(midpoint(record['raw_start'], record['exposure_s'], 'start'))
         self.alignment_summary = dict(source_format=kind,
             source_start_utc=str(times[0]), source_end_utc=str(times[-1]),
-            expected_source_start_utc=str(rows[0].utc+offset),
-            expected_source_end_utc=str(rows[-1].utc+offset),
+            expected_source_start_utc=str(expected_times[0]),
+            expected_source_end_utc=str(expected_times[-1]),
             mapping_tolerance_s=tolerance, source_minus_curve_s=offset_s,
             closest_residual_s=None)
         used = set()
         for i, row in enumerate(rows):
-            expected = row.utc+offset
+            expected = expected_times[i]
             if automatic:
                 source_index = int(np.argmin(abs(times-expected)))
             else: source_index = indices[i]
             time, record = timing[source_index]
+            if audit is not None and kind == 'ADV2':
+                exposure = record['exposure_ns']/1e9
+                if not np.isclose(exposure, row.exposure_s, rtol=0, atol=1e-9):
+                    raise ValueError('Source exposure differs from calibrated audit')
             residual = float((time-expected)/np.timedelta64(1,'s'))
             closest = self.alignment_summary['closest_residual_s']
             if closest is None or abs(residual) < abs(closest):
@@ -86,9 +107,10 @@ class StationFrames:
             used.add(source_index)
             self.mapping[i] = source_index
             self.records[i] = dict(frame=row.frame, source_index=source_index,
-                mapping_method='absolute_utc_auto' if automatic else 'explicit_frame_offset',
+                mapping_method='calibrated_frame_audit' if audit is not None else ('absolute_utc_auto' if automatic else 'explicit_frame_offset'),
                 source_midpoint_utc=str(time), curve_midpoint_utc=str(row.utc),
-                applied_source_minus_curve_s=offset_s, residual_s=residual, native=record)
+                applied_source_minus_curve_s=float((expected-row.utc)/np.timedelta64(1, 's')),
+                residual_s=residual, native=record)
 
     def prepare(self, indices):
         """Cache requested real uint8 frames with one fixed whole-field stretch.

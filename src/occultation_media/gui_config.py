@@ -8,7 +8,6 @@ All assumptions are saved and source/curve agreement is still verified.
 """
 from pathlib import Path
 import math
-import re
 from .utc_conventions import utc_ns
 
 TIMING_NOTE = ('SharpCap SER / FITS DATE-OBS: exposure start → display +½ exposure. '
@@ -65,7 +64,7 @@ def build_config(event, observers, quality_only=False):
         count = int((utc_ns(stop)-utc_ns(start))/np.timedelta64(1,'ns'))//round(step*1e9)+1
         if not 2<=count<=2000: raise ValueError('Choose 2–2000 displayed frames / 调整时间范围或显示间隔')
     if not event['output_root'].strip(): raise ValueError('Choose output folder / 请选择输出目录')
-    cfg = dict(event=re.sub(r'[^\w .()-]','_',event['event'].strip()),target=event['target'].strip(),
+    cfg = dict(event=event['event'].strip(),target=event['target'].strip(),
                date_utc=date,start_utc=start,end_utc=stop,step_s=step,language=event['language'],
                output_root=str(Path(event['output_root']).expanduser().resolve()),alignment='absolute_utc',stations=[])
     cfg.update(window_mode=window,event_padding_s=number(event,'event_padding_s',5),skip_gaps=skip,

@@ -27,6 +27,8 @@ class JobControls:
     def begin_poll(self):
         self.generate.config(state='disabled');self.config_generate.config(state='disabled')
         self.quality.config(state='disabled')
+        self.preview.config(state='disabled')
+        for button in self.project_buttons:button.configure(state='disabled')
         self.cancel.config(state='normal');self.reveal.config(state='normal')
         self.progress.start();self.set_status('running');self.poll()
 
@@ -43,6 +45,8 @@ class JobControls:
         if self.process.poll() is None:self.root.after(500,self.poll);return
         self.progress.stop();self.generate.config(state='normal');self.config_generate.config(state='normal');self.cancel.config(state='disabled')
         self.quality.config(state='normal')
+        self.preview.config(state='normal')
+        for button in self.project_buttons:button.configure(state='normal')
         result=self.output/'result.json'
         if result.exists():
             data=json.loads(result.read_text(encoding='utf-8'))
@@ -51,11 +55,16 @@ class JobControls:
                 self.set_status('verify_done')
             if data['ok'] and getattr(self,'quality_only',False):
                 self.set_status('quality_done');self.show_quality()
+            elif data['ok'] and not getattr(self,'verify_only',False):
+                if getattr(self,'preview_only',False):self.set_status('preview_done')
+                self.show_media()
         else:self.set_status('ended')
 
     def stop(self):
         if self.process:cancel_job(self.process)
 
     def close(self):
+        if not self.confirm_project_change():
+            return
         if self.process and self.process.poll() is None:self.stop()
         self.root.destroy()

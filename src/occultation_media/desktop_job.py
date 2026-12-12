@@ -72,8 +72,12 @@ def start_job(argv,output):
     """Spawn a process isolated from the GUI; job/log/result stay in output."""
     job=output/'job.json';job.write_text(json.dumps({'argv':argv},ensure_ascii=False,indent=2),encoding='utf-8')
     if getattr(sys,'frozen',False):command=[sys.executable,'--run-job',str(job)]
-    else:command=[sys.executable,str(Path(__file__).resolve().parents[2]/'launch.py'),'--run-job',str(job)]
+    else:
+        source_launcher = Path(__file__).resolve().parents[2] / 'launch.py'
+        entry = [str(source_launcher)] if source_launcher.is_file() else ['-m', 'occultation_media.launcher']
+        command = [sys.executable, *entry, '--run-job', str(job)]
     options=hidden_process_options()
+    options['env']=dict(os.environ,PYTHONDONTWRITEBYTECODE='1')
     if os.name!='nt':options['start_new_session']=True
     return subprocess.Popen(command,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,**options)
 

@@ -78,6 +78,9 @@ def read_station_curve(cfg, date):
     display; midpoint CSV values retain already-applied clock corrections.
     Reject unordered frames/times; native input paths are returned for hashing.
     """
+    if cfg.get('calibrated_time_audit'):
+        from .read_calibrated_curve import read_calibrated_curve
+        return read_calibrated_curve(cfg)
     kind = cfg['curve_format']
     if kind not in ('pymovie_csv','pymovie_records','tangra_csv','tangra_lc'):
         raise ValueError('Unsupported curve_format')
@@ -99,7 +102,7 @@ def read_station_curve(cfg, date):
         table = [{k.strip():v for k,v in row.items()} for row in csv.DictReader(lines[start:])]
         exposure = cfg['exposure_s']
         labels = [r['timeInfo'] if kind == 'pymovie_csv' else r['Time (UT)'] for r in table]
-        times = clock_sequence(date, labels)
+        times = clock_sequence(cfg.get('curve_date_utc', date), labels)
         rows, native = [], []
         for r, utc in zip(table, times):
             if kind == 'pymovie_csv':

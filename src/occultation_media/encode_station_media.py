@@ -1,12 +1,28 @@
 """Stream multi-station RGB frames to H.264 and make memory-bounded GIFs."""
 from pathlib import Path
+from contextlib import nullcontext
+import tempfile
 import subprocess
 import numpy as np
 from PIL import Image
 from .platform_runtime import ffmpeg_executable, hidden_process_options
+from .render_station_previews import render_station_previews
 
 
-def encode_station_language(panels,timeline,selections,output,contacts,durations=None):
+def normalize_formats(formats=None):
+    """Validate a nonempty MP4/GIF sequence and return its canonical tuple.
+
+    None preserves existing dual-format exports. Strings are rejected so a
+    malformed JSON field cannot silently select a different deliverable.
+    """
+    if formats is None:
+        return ('mp4', 'gif')
+    if not isinstance(formats, (list, tuple)) or not formats or any(value not in ('mp4', 'gif') for value in formats):
+        raise ValueError('Formats must be a nonempty list containing mp4 and/or gif')
+    return tuple(value for value in ('mp4', 'gif') if value in formats)
+
+
+def encode_station_language(panels,timeline,selections,output,contacts,durations=None, *, formats=None):
     """Encode positive presentation holds in seconds, independent of UTC cuts.
 
     Original-curve cadence is unaffected. Stream RGB24 instead of accumulating
@@ -15,11 +31,22 @@ def encode_station_language(panels,timeline,selections,output,contacts,durations
     no unwanted playback time. Fixed duration changes these holds only.
     GIF downscales to 1280×960 at display cadence, capped at 50 fps;
     palette generation runs separately to avoid buffering the entire video.
+    ``formats`` selects mp4/gif deliverables; GIF-only uses a temporary MP4
+    that is removed on success or failure. The returned JSON-safe metadata
+    includes only selected video formats plus the shared PNG previews.
     """
     output = Path(output)
+    formats = normalize_formats(formats)
+    temporary = tempfile.TemporaryDirectory(prefix='.gif-source-', dir=output.parent) if 'mp4' not in formats else nullcontext(None)
+    with temporary as directory:
+        video = Path(directory)/output.name if directory else output
+        return _encode_language(panels,timeline,selections,output,video,contacts,durations,formats)
+
+
+def _encode_language(panels,timeline,selections,output,video,contacts,durations,formats):
+    """Stream the established H.264 intermediate, retaining selected outputs."""
     size = panels.size
     gif_height = round(size[1]*1280/size[0]/2)*2
-    contact_height = round(size[1]*640/size[0])
     step = float((timeline[1]-timeline[0]).astype('timedelta64[ns]').astype('int64'))/1e9
     durations=np.array(durations if durations is not None else [step]*len(timeline),dtype=float)
     if len(durations)!=len(timeline) or not np.isfinite(durations).all() or (durations<=0).any():
@@ -34,9 +61,7 @@ def encode_station_language(panels,timeline,selections,output,contacts,durations
     cmd=[executable,'-hide_banner','-loglevel','error','-n','-f','rawvideo','-pixel_format','rgb24',
          '-video_size',f'{size[0]}x{size[1]}','-framerate','25','-i','pipe:0',
          '-vf','format=yuv420p','-c:v','libx264','-preset','fast','-crf','20',
-         '-movflags','+faststart','-an',str(output)]
-    chosen = {int(abs(timeline-t).argmin()) for t in contacts}
-    contact_images=[]
+         '-movflags','+faststart','-an',str(video)]
     log = output.with_suffix('.ffmpeg.log')
     with log.open('w', encoding='utf-8') as handle:
         process=subprocess.Popen(cmd,stdin=subprocess.PIPE,stderr=handle,**hidden_process_options())
@@ -45,9 +70,6 @@ def encode_station_language(panels,timeline,selections,output,contacts,durations
                 image=panels.render(utc,selections[k])
                 pixels=image.tobytes()
                 for _ in range(repeats[k]): process.stdin.write(pixels)
-                if k in chosen:
-                    image.save(output.with_name(output.stem+f'_stage_{k:04d}.png'))
-                    contact_images.append(image.resize((640,contact_height),Image.Resampling.LANCZOS))
                 if k%100==0: print(f'{panels.language}: {k+1}/{len(timeline)} UTC {utc}',flush=True)
             process.stdin.close()
             if process.wait(): raise RuntimeError(f'Video encoding failed; inspect {log}')
@@ -55,18 +77,19 @@ def encode_station_language(panels,timeline,selections,output,contacts,durations
             process.stdin.close()
             process.terminate();process.wait()
             raise
-    sheet=Image.new('RGB',(1280,contact_height*((len(contact_images)+1)//2)),(9,13,22))
-    for i,image in enumerate(contact_images): sheet.paste(image,((i%2)*640,(i//2)*contact_height))
-    contact=output.with_name(output.stem+'_contact.png');sheet.save(contact)
-    preview_index=int(abs(timeline-contacts[1]).argmin())
-    preview=output.with_name(output.stem+'_preview.png')
-    panels.render(timeline[preview_index],selections[preview_index]).save(preview)
+    result = render_station_previews(panels,timeline,selections,output,contacts)
+    result.update(formats=list(formats),frames=len(timeline),duration_s=float(durations.sum()))
+    if 'mp4' in formats:
+        result.update(mp4=str(output),mp4_duration_s=int(boundaries[-1])/25,
+                      mp4_frames=int(boundaries[-1]),mp4_shape=list(size))
+    if 'gif' not in formats:
+        return result
     palette=output.with_name(output.stem+'_palette.png')
-    subprocess.run([executable,'-hide_banner','-loglevel','error','-n','-i',str(output),
+    subprocess.run([executable,'-hide_banner','-loglevel','error','-n','-i',str(video),
         '-vf',f'fps={gif_fps},scale=1280:{gif_height}:flags=lanczos,palettegen=max_colors=128:stats_mode=diff',
         '-frames:v','1',str(palette)],check=True,**hidden_process_options())
     gif=output.with_suffix('.gif')
-    subprocess.run([executable,'-hide_banner','-loglevel','error','-n','-i',str(output),'-i',str(palette),
+    subprocess.run([executable,'-hide_banner','-loglevel','error','-n','-i',str(video),'-i',str(palette),
         '-lavfi',f'fps={gif_fps},scale=1280:{gif_height}:flags=lanczos[x];[x][1:v]paletteuse=dither=bayer:bayer_scale=5',
         '-loop','0',str(gif)],check=True,**hidden_process_options())
     with Image.open(gif) as animation:
@@ -74,7 +97,6 @@ def encode_station_language(panels,timeline,selections,output,contacts,durations
         gif_duration_ms=0
         for index in range(gif_frames):
             animation.seek(index);gif_duration_ms+=animation.info.get('duration',0)
-    return dict(mp4=str(output),gif=str(gif),preview=str(preview),contact_sheet=str(contact),
-                frames=len(timeline),duration_s=float(durations.sum()),mp4_duration_s=int(boundaries[-1])/25,
-                mp4_frames=int(boundaries[-1]),gif_fps=gif_fps,gif_frames=gif_frames,gif_duration_s=gif_duration_ms/1000,
-                mp4_shape=list(size),gif_shape=[1280,gif_height])
+    result.update(gif=str(gif),gif_fps=gif_fps,gif_frames=gif_frames,
+                  gif_duration_s=gif_duration_ms/1000,gif_shape=[1280,gif_height])
+    return result

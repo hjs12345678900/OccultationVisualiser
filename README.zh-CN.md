@@ -4,6 +4,21 @@ OccultationVisualiser 将已有的小行星掩星光变曲线与观测星场同�
 
 [下载最新版](https://github.com/hjs12345678900/OccultationVisualiser/releases/latest) · [English](README.md) · [详细配置说明](docs/native_station_media.md)
 
+## 试用 1.24.0 开发版
+
+以下操作适用于此分支的源码。从仓库目录运行以下命令即可启动桌面程序。需要 Python 3.11 或以上版本及 Tk。
+
+```bash
+python -m pip install -e .
+python launch.py
+```
+
+- **已有归算结果**。点击 **导入已有归算…**，选中一个已完成的运行目录。当前标定流程选 `raw`，历史归算可选已保存的 `raw`、`C3` 或 `C4`。导入后点 **预览关键帧** 核对目标、光变与影像，再选择 MP4、GIF 或两者并导出。每次导入会打开一个项目。
+- **手工建立项目**。填写一部分后即可点 **保存项目**。下次打开可以继续补站点、换原片或填曝光。打开已归算项目时，目标、日期和科学输入只读，可以编辑展示设置。
+- **准备报告**。在 **报告与交付** 中选择观测证据 JSON，检查缺失字段后生成工作簿。已有审阅过的交付清单时，也可以在此准备分站邮件包，打开输出目录检查 EML 和附件。需要单独安装或选择报告工具。
+
+运行 `python launch.py --help` 可查看命令行入口。预览、报告生成与打包的输入示例见[工作流说明](docs/event_delivery_workflow.md)。
+
 ## 下载与启动
 
 独立软件包包含运行环境、字体和视频编码器。打开软件并处理已导出的观测文件，无需安装 Python、Tangra、PyMovie 或 PyOTE。

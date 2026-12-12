@@ -43,6 +43,21 @@ class NoiseDiagnosticsTests(unittest.TestCase):
         self.assertEqual(b['default_mask_profile']['samples'],8)
         self.assertFalse(pixel_noise_budget(self.rows,list(range(12)),aux,raw=False)['available'])
 
+    def test_calibrated_utc_preserves_raw_pixel_noise_units(self):
+        aux = {r.frame:dict(mask_pixels=4,background_std=5) for r in self.rows}
+        budgets = {}
+        for mode in ('raw','calibrated','C3','C4'):
+            station = dict(config=dict(name=mode,curve='unused.csv',curve_format='pymovie_csv',native_mode=mode),
+                           rows=self.rows,D=self.rows[4].utc,R=self.rows[6].utc)
+            with patch('occultation_media.diagnose_noise_quality.read_quality_context',return_value=({},aux,[])):
+                report,_ = diagnose_stations([station],margin_s=0)
+            budgets[mode] = report['stations'][0]['pixel_budget']
+        self.assertTrue(budgets['calibrated']['available'])
+        self.assertEqual(budgets['calibrated']['aperture_sigma_estimate'],10)
+        self.assertEqual(budgets['calibrated'],budgets['raw'])
+        self.assertFalse(budgets['C3']['available'])
+        self.assertFalse(budgets['C4']['available'])
+
     def test_pairwise_utc_exclusion_and_unavailable_overlap(self):
         d=self.rows[4].utc;r=self.rows[6].utc
         configs=[dict(name=n,curve='unused.csv',curve_format='pymovie_csv') for n in ('A','B','C')]
@@ -68,6 +83,33 @@ class NoiseDiagnosticsTests(unittest.TestCase):
             settings.write_text('[Recorded camera]\nBinning=2x2\nGain=200\n')
             c,_,paths=read_quality_context(cfg)
             self.assertEqual(c['camera'],'Recorded camera');self.assertIn(settings,paths)
+
+    def test_imported_quality_job_protects_run_and_rechecks_original_evidence(self):
+        from analysis_run_fixture import make_run, put_json
+        from occultation_media.import_analysis_run import import_analysis_run
+        from occultation_media.run_quality_diagnostics import run_quality_diagnostics
+        from occultation_media import run_quality_diagnostics as quality
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            run, source = make_run(root)
+            project = root/'import.json'
+            put_json(project, import_analysis_run(run, output_root=root/'deliveries'))
+            with self.assertRaisesRegex(ValueError, 'read-only'):
+                main([str(project), '--quality-only', '--output-dir', str(run/'quality')])
+            self.assertFalse((run/'quality').exists())
+
+            save_report = quality.save_quality_report
+            def modify_evidence(*args):
+                files = save_report(*args)
+                source.write_bytes(source.read_bytes() + b'changed')
+                return files
+
+            with patch.object(quality, 'save_quality_report', side_effect=modify_evidence):
+                with self.assertRaisesRegex(ValueError, 'Input files changed'):
+                    run_quality_diagnostics(project, root/'quality')
+            status = json.loads((root/'quality'/'run_metadata.json').read_text())
+            self.assertEqual(status['status'], 'failed')
+            self.assertFalse(status['input_integrity_verified'])
 
     def test_curve_only_cli_and_gui_need_no_images_or_manual_window(self):
         with tempfile.TemporaryDirectory() as tmp:

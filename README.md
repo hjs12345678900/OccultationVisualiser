@@ -4,6 +4,21 @@ OccultationVisualiser creates synchronized videos of asteroid occultations from 
 
 [Download the latest release](https://github.com/hjs12345678900/OccultationVisualiser/releases/latest) · [简体中文](README.zh-CN.md) · [Configuration reference](docs/native_station_media.md)
 
+## Development workflow (v1.24.0)
+
+To try this branch from a checkout, use Python 3.11+ with Tk.
+
+```bash
+python -m pip install -e .
+python launch.py
+```
+
+- **Import analysis run** opens one completed reduction as a project. Select `raw` for current calibrated runs or the saved raw/C3/C4 mode for historical runs. Use **Preview key frames** to check the light curve against the recording, then export MP4, GIF or both.
+- **Save project** preserves a partially filled manual form so you can finish setting up your stations later. Imported projects retain their scientific inputs while you edit presentation settings.
+- **Reports and delivery** checks an evidence JSON and generates its workbook with the separately installed report tool. A reviewed packet manifest can also be used to prepare station emails and attachments for local inspection.
+
+Run `python launch.py --help` for available commands. See the [workflow guide](docs/event_delivery_workflow.md) for the required inputs and CLI examples. The downloadable release is currently v1.22.1.
+
 ## Download and open
 
 Standalone packages include the runtime, fonts and video encoder. Python, Tangra, PyMovie and PyOTE do not need to be installed to open the app and render exported observations.

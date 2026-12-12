@@ -55,3 +55,7 @@
 - [v1.21.3 p001](v1.21.3/feature-list_v1.21.3_p001.md): FEAT-0047.
 
 - [v1.22.0 p001](v1.22.0/feature-list_v1.22.0_p001.md): FEAT-0048.
+
+- [v1.23.0 p001](v1.23.0/feature-list_v1.23.0_p001.md): FEAT-0049–0052, local development implementation.
+
+- [v1.24.0 p001](v1.24.0/feature-list_v1.24.0_p001.md): report delivery improvements, implemented locally.
