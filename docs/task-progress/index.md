@@ -69,3 +69,7 @@
 - [v1.22.0 p001](v1.22.0/task-progress_v1.22.0_p001.md): TASK-0063.
 
 - [v1.22.1 p001](v1.22.1/task-progress_v1.22.1_p001.md): TASK-0064.
+
+- [v1.23.0 p001](v1.23.0/task-progress_v1.23.0_p001.md): TASK-0065–0068, local source implementation; see workflow validation.
+
+- [v1.24.0 p001](v1.24.0/task-progress_v1.24.0_p001.md): report delivery improvements, implemented locally.

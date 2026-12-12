@@ -4,6 +4,7 @@ import csv
 import tkinter as tk
 from .gui_error_text import error_text
 from .gui_hover_help import attach_help
+from .gui_viewport import fit_window, scrollable_form
 from tkinter import ttk,messagebox
 from .gui_path_entry import path_entry
 from .gui_localization import Localizer
@@ -24,13 +25,18 @@ class ObserverDialog:
         self.ui=Localizer(self.window,self.language);self.on_save=on_save
         self.values={k:tk.StringVar(value=str(values.get(k,v))) for k,v in DEFAULTS.items()}
         self.metadata=None;self.metadata_error=None;self.pending=None;self.widgets={}
-        self.window.geometry('980x820');self.window.minsize(870,780)
-        self.book=ttk.Notebook(self.window);self.book.pack(fill='both',expand=True,padx=12,pady=12)
-        main=ttk.Frame(self.book,padding=12);location=ttk.Frame(self.book,padding=12);advanced=ttk.Frame(self.book,padding=12)
-        image=ttk.Frame(self.book,padding=12)
-        self.panels=[main,location,advanced,image]
-        for panel,key in zip(self.panels,('files_tab','location_tab','advanced_tab','image_tab')):
-            self.book.add(panel,text=self.ui.text(key));panel.columnconfigure(1,weight=1)
+        fit_window(self.window, 980, 820)
+        self.book = ttk.Notebook(self.window)
+        self.panels = []
+        bodies = []
+        for key in ('files_tab', 'location_tab', 'advanced_tab', 'image_tab'):
+            tab = ttk.Frame(self.book)
+            self.book.add(tab, text=self.ui.text(key))
+            panel, _ = scrollable_form(tab, padding=12)
+            panel.columnconfigure(1, weight=1)
+            self.panels.append(tab)
+            bodies.append(panel)
+        main, location, advanced, image = bodies
         self.field(main,0,'name','station_name')
         self.field(main,1,'observer','observer_name')
         from .gui_station_color import color_controls
@@ -65,7 +71,7 @@ class ObserverDialog:
         for row,key in enumerate(('image_black','image_white','image_strength'),1):self.field(image,row,key,key)
         self.ui.label(image,'image_help',wraplength=875).grid(row=4,column=0,columnspan=4,sticky='w',pady=10)
         buttons=ttk.Frame(self.window);buttons.pack(side='bottom',fill='x',padx=12,pady=8)
-        self.book.pack_forget();self.book.pack(fill='both',expand=True,padx=12,pady=12)
+        self.book.pack(fill='both',expand=True,padx=12,pady=12)
         self.ui.button(buttons,'cancel',command=self.window.destroy).pack(side='right')
         self.ui.button(buttons,'save_station',command=self.save).pack(side='right',padx=8)
         for key in ('curve','source','pyote_result','fits_hdu','camera_settings_file','adv_python'):self.values[key].trace_add('write',self.schedule_inspection)
@@ -144,4 +150,5 @@ class ObserverDialog:
         try:values['color']=normalize_color(values['color'])
         except ValueError as exc:
             messagebox.showerror(self.ui.text('station_color'),error_text(exc,self.ui.language.get()),parent=self.window);return
-        self.on_save(values);self.window.destroy()
+        if self.on_save(values) is not False:
+            self.window.destroy()

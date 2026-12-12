@@ -18,6 +18,7 @@ def migrate_project(data,defaults):
         raise ValueError('Choose a saved GUI project')
     event=dict(data['event']);fallback=dict(window_mode='manual',station_order='input',skip_gaps='keep',playback_mode='real_time')
     for key,mapping in CHOICES.items():event[key]=mapping.get(event.get(key),event.get(key,fallback[key]))
+    event.setdefault('formats','mp4,gif')
     event.setdefault('gap_speed','50')
     event.setdefault('shadow_enabled','0')
     event.setdefault('shadow_view_mode','full_path')
@@ -31,3 +32,19 @@ def migrate_project(data,defaults):
         if 'exposure_mode' not in original:o['exposure_mode']='manual' if original.get('exposure_ms') else 'auto'
         observers.append(o)
     return event,observers
+
+def read_manual_form(data, base_dir):
+    """Resolve form paths against the project without requiring the inputs yet."""
+    from pathlib import Path
+    from .gui_observer import DEFAULTS
+    from .protect_observation_inputs import STATION_PATHS
+    event, observers = migrate_project(data, DEFAULTS)
+    def resolve_paths(values, keys):
+        for key in keys:
+            if values.get(key):
+                values[key] = str((base_dir / Path(values[key]).expanduser()).resolve())
+
+    resolve_paths(event, ('output_root', 'shadow_prediction_file'))
+    for station in observers:
+        resolve_paths(station, STATION_PATHS)
+    return event, observers

@@ -1,3 +1,18 @@
+# 1.24.0 — development
+
+- Restore editable manual projects and partial drafts. A completed manual project can also run through the station CLI. Prompt to save pending edits before opening a different event or closing the window.
+- Keep imported targets and dates consistent when adding prediction elements. Make the station form usable on smaller screens and open animated GIFs directly from the bilingual results window.
+- Reopen relocated calibrated runs by checking the saved evidence and production hashes. Preserve event titles containing filename separators, and check original input digests through preview, export and noise diagnostics.
+- Check UNSURE report inputs, show missing station metadata, and prepare local station email packages from reviewed manifests. Validate the selected manifest and report the current attempt's result in the desktop.
+
+# 1.23.0 — development, not published
+
+- Import an exact completed native analysis run without launching PyMovie/PyOTE. Preserve counts, contacts, source identity, exposure evidence and explicit SER byte order. Recheck imported inputs before media execution; explicit no-event results retain their status without a D/R overlay or miss inference.
+- Open and save canonical CLI projects in the desktop, retaining unknown scientific fields. Imported stations expose presentation edits while observation identity and scientific settings remain read-only. Legacy GUI projects remain readable.
+- Preview key frames without video encoding, using the same verified timeline and fixed display stretch as the final export. Select MP4, GIF or both; MP4-only skips GIF conversion.
+- Add an independent report handoff using an existing evidence JSON and unchanged original-format report tool. Inspect missing fields, generate into a new directory, independently verify format and retain receipts. Content review and submission remain explicit, separate states.
+- Simplify the main desktop controls and open generated key-frame images directly. No upstream science files, saved analyses or original observations are modified.
+
 # 1.22.1
 
 - Keep raw UTC audit labels ASCII so Windows ANSI console output cannot abort verification or generation. Translate these labels in the desktop view. Read new audit regression fixtures explicitly as UTF-8.

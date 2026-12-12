@@ -35,6 +35,7 @@ class PredictionEventImportTests(unittest.TestCase):
             shadow_enabled=enabled,shadow_prediction_file='',shadow_xml='',
             step_s='.2',language='en',source='original recording')
         dialog.fields = {key:Variable(value) for key,value in values.items()}
+        dialog.locked_identity = None
         dialog.file = Variable('')
         dialog.xml = Mock(); dialog.xml.get.return_value = xml
         dialog.window = Mock()
@@ -53,6 +54,30 @@ class PredictionEventImportTests(unittest.TestCase):
             self.assertEqual(values['source'], 'original recording')
             self.assertEqual(values['step_s'], '.2')
             dialog.window.destroy.assert_called_once()
+
+    def test_prediction_on_saved_analysis_preserves_identity_and_title(self):
+        dialog = self.dialog(PREDICTION.read_text())
+        for key, value in dict(target='UCAC4 336-171713', date_utc='2026-09-12').items():
+            dialog.fields[key].set(value)
+        dialog.locked_identity = {key: dialog.fields[key].get() for key in ('target', 'date_utc')}
+        dialog.save()
+        self.assertEqual(dialog.fields['event'].get(), 'Old')
+        self.assertEqual(dialog.fields['shadow_xml'].get(), PREDICTION.read_text().strip())
+        dialog.window.destroy.assert_called_once()
+
+    def test_prediction_mismatch_leaves_loaded_project_usable(self):
+        for key in ('target', 'date_utc'):
+            dialog = self.dialog(PREDICTION.read_text())
+            dialog.locked_identity = dict(target='UCAC4 336-171713', date_utc='2026-09-12')
+            dialog.locked_identity[key] = 'different'
+            for name, value in dialog.locked_identity.items():
+                dialog.fields[name].set(value)
+            before = {k: v.get() for k, v in dialog.fields.items()}
+            with patch('occultation_media.gui_shadow_simulation.messagebox.showerror') as error:
+                dialog.save()
+            error.assert_called_once()
+            self.assertEqual(before, {k: v.get() for k, v in dialog.fields.items()})
+            dialog.window.destroy.assert_not_called()
 
     def test_invalid_or_ambiguous_import_leaves_all_fields_unchanged(self):
         xml = PREDICTION.read_text()

@@ -39,11 +39,15 @@ def run_quality_diagnostics(config_path, output_dir=None):
     midpoint conventions; source frames are verified by the separate Verify
     action. Neither source photometry nor saved D/R is modified or re-fitted.
     """
-    cfg=load_config(config_path)
+    from .protect_observation_inputs import protect_destination
+    from .validate_import_identity import validate_import_identity
+    cfg=load_config(config_path, quality_only=True)
+    evidence=validate_import_identity(cfg)
     identifier=datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S.%fZ')
     out=Path(output_dir).expanduser().resolve() if output_dir else Path(cfg['output_root'])/identifier
+    protect_destination(cfg, out)
     out.mkdir(parents=True,exist_ok=False);snapshot_code(out)
-    inputs=[];status='failed';error=None;stations=[];paths=[config_path]
+    inputs=list(evidence);status='failed';error=None;stations=[];paths=[config_path]
     try:
         write_json(out/'resolved_config.json',cfg)
         for c in cfg['stations']:
@@ -55,7 +59,7 @@ def run_quality_diagnostics(config_path, output_dir=None):
         stations,ordering_paths=resolve_station_order(cfg,stations,out)
         paths+=ordering_paths
         paths+=save_quality_report(out,stations,float(cfg.get('diagnostic_margin_s',1)))
-        inputs=input_manifest(paths);status='complete'
+        inputs=input_manifest(paths, verified=evidence);status='complete'
         print(f'Noise diagnostics: {out}',flush=True)
     except BaseException as exc:
         error=f'{type(exc).__name__}: {exc}';raise

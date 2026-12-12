@@ -43,6 +43,8 @@ def diagnose_stations(stations,margin_s=1):
     of both guarded events. No overlap is explicitly unavailable, never shifted.
     Exposure-only ratios assume photon-noise dominance and equal photon rates;
     the output never assigns a measured SNR difference to camera hardware alone.
+    Native mode calibrated changes sample UTC only; its net-ADU counts remain
+    compatible with raw pixel-noise units. C3/C4 normalization remains excluded.
     """
     if not np.isfinite(margin_s) or margin_s<0: raise ValueError('Diagnostic margin must be finite and nonnegative')
     output=[];inputs=[]
@@ -52,7 +54,7 @@ def diagnose_stations(stations,margin_s=1):
         exposure=float(np.median([r.exposure_s for r in rows]))
         idx=baseline_indices(rows,excluded_events([s],margin_s)) if s['D'] is not None else []
         profile=noise_profile(rows,idx)
-        budget=pixel_noise_budget(rows,idx,aux,cfg.get('native_mode','raw')=='raw')
+        budget=pixel_noise_budget(rows,idx,aux,cfg.get('native_mode','raw') in ('raw','calibrated'))
         if budget['available'] and profile['available']:
             budget['sigma_ratio_to_measured']=budget['aperture_sigma_estimate']/profile['sigmaB']
         output.append(dict(index=i,name=cfg['name'],context=context,exposure_s=exposure,

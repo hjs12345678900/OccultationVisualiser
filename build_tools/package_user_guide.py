@@ -7,8 +7,8 @@ def copy_user_guide(root, destination):
     """Copy relative-link-compatible guides into a distribution directory.
 
     Parameters are filesystem Paths for the project root and package folder.
-    Templates contain placeholder paths, never observation data. Existing guide
-    files are refreshed; application binaries and user data are not modified.
+    Ship the synthetic FITS tutorial alongside the editable templates so the
+    guide can be followed offline.
     """
     destination = Path(destination)
     destination.mkdir(parents=True, exist_ok=True)
@@ -20,11 +20,11 @@ def copy_user_guide(root, destination):
     for folder in ('examples', 'docs'):
         (destination / folder).mkdir(exist_ok=True)
     for path in (root / 'examples').iterdir():
-        if path.suffix not in ('.json','.occelmnt'):continue
+        if path.suffix not in ('.json', '.occelmnt') and path.name != 'fits-tutorial.zip':
+            continue
         shutil.copy2(path, destination / 'examples' / path.name)
-    shutil.copy2(root / 'docs/native_station_media.md',
-                 destination / 'docs/native_station_media.md')
-    shutil.copy2(root / 'docs/review_v1.16.0.md', destination / 'docs/review_v1.16.0.md')
+    for name in ('native_station_media.md', 'event_delivery_workflow.md', 'review_v1.16.0.md'):
+        shutil.copy2(root / 'docs' / name, destination / 'docs' / name)
     (destination/'branding').mkdir(exist_ok=True)
     for name in ('cover.png','icon.png','prompts.json','generation_record.json'):
         shutil.copy2(root/'src/occultation_media/assets/branding'/name,destination/'branding'/name)

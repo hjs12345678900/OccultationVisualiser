@@ -31,15 +31,22 @@ def version():
     return importlib.metadata.version('occultationvisualiser')
 
 
-def input_manifest(paths):
-    """Hash every actual curve, fit and image input; return unique absolute files."""
-    return [dict(path=str(p), sha256=sha256(p), bytes=p.stat().st_size)
-            for p in dict.fromkeys(Path(p).resolve() for p in paths)]
+def input_manifest(paths, verified=()):
+    """Keep the original digests of verified evidence and hash other inputs once."""
+    records = {Path(item['path']).resolve(): item for item in verified}
+    for value in paths:
+        path = Path(value).resolve()
+        if path not in records:
+            records[path] = dict(path=str(path), sha256=sha256(path), bytes=path.stat().st_size)
+    return list(records.values())
 
 
 def finish_record(out, inputs, status, error=None):
     """Recheck immutable inputs and save code/environment evidence, even on error."""
-    integrity = all(sha256(record['path']) == record['sha256'] for record in inputs)
+    try:
+        integrity = all(sha256(record['path']) == record['sha256'] for record in inputs)
+    except OSError:
+        integrity = False
     if not integrity: status, error = 'failed', 'Input files changed during media generation'
     source = out/'source_snapshot'
     code = {p.name:sha256(p) for p in sorted(source.glob('*.py'))}
