@@ -1,206 +1,104 @@
 # OccultationVisualiser
 
-OccultationVisualiser creates synchronized videos of asteroid occultations from existing light curves and recorded star-field frames. It supports one to eight observing stations on a shared UTC timeline, with light curves on the left and images on the right.
+Create a video of an asteroid occultation with the measured light curve on the left and the corresponding camera frame on the right. Up to eight stations can share one UTC time axis. Start with the eight-frame FITS exercise below to see how a measurement is paired with its image.
 
-[Download the latest release](https://github.com/hjs12345678900/OccultationVisualiser/releases/latest) · [简体中文](README.zh-CN.md) · [Configuration reference](docs/native_station_media.md)
+[简体中文](README.zh-CN.md) · [Desktop downloads](https://github.com/hjs12345678900/OccultationVisualiser/releases/latest) · [Download the FITS tutorial](examples/fits-tutorial.zip)
 
-## Development workflow (v1.24.0)
+## Start the app
 
-To try this branch from a checkout, use Python 3.11+ with Tk.
+**Desktop download (v1.22.1).** Choose the ZIP for your computer on the release page. It includes Python, the fonts and the encoder. This version supports FITS folders, UTC verification and MP4/GIF generation. [Download v1.22.1](https://github.com/hjs12345678900/OccultationVisualiser/releases/tag/v1.22.1)
 
-```bash
-python -m pip install -e .
-python launch.py
-```
-
-- **Import analysis run** opens one completed reduction as a project. Select `raw` for current calibrated runs or the saved raw/C3/C4 mode for historical runs. Use **Preview key frames** to check the light curve against the recording, then export MP4, GIF or both.
-- **Save project** preserves a partially filled manual form so you can finish setting up your stations later. Imported projects retain their scientific inputs while you edit presentation settings.
-- **Reports and delivery** checks an evidence JSON and generates its workbook with the separately installed report tool. A reviewed packet manifest can also be used to prepare station emails and attachments for local inspection.
-
-Run `python launch.py --help` for available commands. See the [workflow guide](docs/event_delivery_workflow.md) for the required inputs and CLI examples. The downloadable release is currently v1.22.1.
-
-## Download and open
-
-Standalone packages include the runtime, fonts and video encoder. Python, Tangra, PyMovie and PyOTE do not need to be installed to open the app and render exported observations.
-
-| Platform | Start |
+| Platform | Open the application |
 | --- | --- |
-| Windows 10/11 x64 | Extract the whole Windows ZIP, then open `OccultationVisualiser.exe`. Keep the `_internal` folder beside it. |
-| macOS 14+, Apple Silicon (M series) | Download `OccultationVisualiser-macOS-Apple-Silicon.zip`, extract it and open `OccultationVisualiser.app`. Runs natively; Rosetta is not required. |
-| macOS 14+, Intel | Download `OccultationVisualiser-macOS-Intel.zip`, extract it and open `OccultationVisualiser.app`. |
+| Windows 10/11 x64 | Extract the entire Windows ZIP and open `OccultationVisualiser.exe`. Keep the adjacent `_internal` folder. |
+| macOS 14+ | Choose **macOS-Apple-Silicon** for an M-series Mac or **macOS-Intel** for an Intel Mac. Extract the ZIP and open `OccultationVisualiser.app`. The macOS downloads are distributed without Apple notarization. |
 
-The macOS package is not Apple-notarized.
+**Source version (1.24.0).** Use this version for key-frame previews before encoding, selection of export formats, native analysis imports and report delivery. Download or clone this repository, open a terminal in the folder containing `launch.py` and use Python 3.13 with Tk. The package declares Python 3.11 or later.
 
-## Prepare your files
+**macOS**
 
-For an animation, choose a light curve and its matching original recording. Keep the observation files in their existing folder.
-
-| Light curve | Matching images |
-| --- | --- |
-| Tangra CSV | AVI (explicit frame mapping), ADV2, SER, RAVF, timed FITS sequence, or matching Tangra LC target stamps |
-| Tangra LC with recorded times | Original recording, or the target stamps embedded in the LC file |
-| PyMovie CSV or native `.pymovie` v1 | AVI (explicit frame mapping), original ADV2, SER, RAVF or timed FITS sequence |
-| Saved C3/C4 analysis CSV | Original recording; optionally the original tracking CSV if positions are absent |
-
-Tangra CSV uses target object 1. PyMovie uses the selected `signal-<target>` column. LC stamps contain the recorded 35×35 target cutout; choose the original recording for a full-field view.
-
-AVI is supported through the bundled FFmpeg decoder. Supply the curve frame ID corresponding to AVI frame 0 and choose the curve timestamp convention; the app never derives absolute UTC or exposure from container FPS. Keep original frame order: edited, integrated or frame-dropped copies need a separately validated frame map and are not supported. AVI timing comes from the curve and is marked as having no independent source UTC verification. MP4 input remains unsupported. FITS sequences need per-frame UTC records. For PyOTE, put `fit_metrics.txt` or `<name>.pyote_log.txt` in **Native PyOTE result TXT**; put the original PyMovie CSV or processed `<name>.pyote.csv` in **Light curve**. No JSON export or renaming is needed. The app imports saved D/R and `B/sigmaB` without refitting. Logs also retain recorded block integration and 95% timing errors. If several fits match the target and curve filename, select the one-based **PyOTE fit record** in Advanced. Legacy adapter JSON remains supported. See the [configuration reference](docs/native_station_media.md).
-
-## Image brightness and native PyMovie files
-
-In the station editor, **Image brightness** controls display only. Auto AVI
-estimates fixed 0.5/99.99 percentile levels from the upper 85% of the first
-visible frame, avoiding bottom timestamp captions; the complete frame remains
-visible. Other sources retain whole-field automatic levels. Choose legacy
-whole-field auto or manual decoded-pixel black/white values and strength
-(0 = linear, default 8) when preferred. Photometry and D/R remain unchanged.
-
-Native binary `.pymovie` aperture files (format v1) are accepted in **Light curve**,
-with the matching original AVI/SER/etc. in **Images**. Saved intensity is already
-background subtracted; the importer preserves it, frame IDs and UTC. It does
-not treat the binary file as CSV text. Select `signal-<aperture>`; initial header
-positions are static, so use a matching original tracking CSV for moving targets.
-Exposure still requires independent metadata or an explicit override. Field-mode
-half-frame records are currently rejected with a clear message.
-
-Image selection uses saved sampling cadence as a conservative display support,
-separately from exposure; block-integrated/sparse curves no longer become blank
-just because their sample interval exceeds one camera exposure. Images retain
-their actual frame/UTC labels. Recording boundaries and long gaps remain blank.
-An entirely empty image selection raises an error with UTC/frame-map checks.
-
-## Make your first video
-
-1. Click **Import / paste prediction elements…** to select an `.occelmnt`/XML file or paste one complete event XML. **Validate and import** fills the asteroid name, target star and UTC date; these fields remain editable. You can also enter them manually. Choose an output folder.
-2. Click **Add station** and select its curve and images. Check the suggested target column. Exposure is read automatically from recorded metadata.
-3. Choose the time range and playback settings below.
-4. Click **Verify timestamps** to check agreement between the recorded image and curve times.
-5. Click **Generate**, then **Open output folder** to view the MP4, GIF and PNG previews.
-
-Each station has a separate optional **Observer** field. Edit it below the station name; supplied credits appear above that station’s light curve and are saved in project/configuration files and media metadata. Blank credits are hidden. Observer names do not affect path ordering or map labels.
-
-Each station also has an optional **Station color** field. Use **Choose color…**, enter `#RRGGBB`, or leave it blank for automatic assignment. **Automatic** clears a manual choice. The same color follows the station through sorting and appears in curves, image labels/borders and map markers/legend; projects preserve the choice.
-
-Use **Save project / Open project** to reuse inputs. The top-right **中文 / English** selector changes the interface language; **Export language** independently chooses Chinese, English or both for the media.
-
-### Time range and playback
-
-| Setting | Meaning |
-| --- | --- |
-| Full recording coverage | Use the saved curves' recording range. No typed start/end UTC or D/R is required. |
-| D/R event windows | Keep a selected number of seconds before disappearance D and after reappearance R. Default padding is 5 seconds (new project default). Each station needs saved or supplied D/R. |
-| Custom start/end UTC | Crop the displayed video, for example 09:54:20–09:54:45 UTC. Across midnight, include the end date: `2026-09-13T00:00:10`. |
-| Accelerate gaps | Default: traverse the entire UTC gap at 50× speed, with continuous shadow motion; D/R windows remain at normal speed. The multiplier is adjustable. Shading, double slashes and a speed label mark the compressed interval on the UTC axis. |
-| Skip gaps | Omit gaps between retained recording/event windows. The clock still shows absolute UTC; axis breaks mark the jump. |
-| Real event speed | Play retained intervals at their recorded time scale. |
-| Set total video duration | Rescale playback to the chosen length, such as 20 seconds. Recorded UTC and D/R remain unchanged. |
-
-Choose **Path north side → south side** to arrange stations by signed transverse distance to the predicted path. Import prediction elements even if the map is disabled. **Latitude north → south** remains a separate option.
-
-Stations are synchronized by absolute UTC. A station without an image at the displayed time stays blank. MP4 duration is quantized to 25 fps; GIF duration uses centiseconds.
-
-### Optional inputs
-
-Coordinates, altitude and prediction are optional for one or several stations. **North → south** sorts known locations and places unknown locations last. Supply latitude and longitude together if used.
-
-PyOTE results are optional for full-recording media. D/R can instead be entered in **Advanced**. Prediction is a separate label and is not a measured event boundary.
-
-The first-frame field is an optional **Advanced** mapping override for cropped recordings. By default, original UTC matches images to curve samples. It does not set the video's displayed start time.
-
-Exposure comes from FITS/ADV/RAVF/LC, PyMovie shutter metadata or CameraSettings. SER timestamps describe cadence, not exposure. If no exposure record exists, select CameraSettings or use the advanced exposure override. Older projects retain their explicit overrides.
-
-**Curve type** describes already-exported data: `raw` means original target counts; supported `C3/C4` exports were normalized using the corresponding reference star. Auto reads the legacy adapter JSON mode; native TXT has no C3/C4 flag, so select the matching exported curve type explicitly when needed. Use a matching analysis CSV and result for C3/C4. The app imports these values without extracting photometry, normalizing or refitting.
-
-## Optional synchronized shadow map
-
-Below the job log, enable **Add synchronized map below video/GIF results**, then
-open **Prediction elements**. Choose one `.occelmnt`/XML event or paste its full
-XML. An example Altona prediction is included in `examples/`.
-
-Choose **Map view**: **Full shadow path** (default) keeps the whole clip's path
-and stations in view; **Follow asteroid** keeps the shadow center in the middle
-as geography and stations move past. Follow mode uses a fixed zoom throughout
-the clip. The choice is saved with the project and applies to MP4, GIF and PNG.
-
-The exported video adds a full-width map below the curves/images. Geography
-is reprojected along the shadow path so motion runs left to right. The viewport
-zooms to the shadow corridor, and the dark circular silhouette moves at the
-displayed UTC. Colored station dots and the compact legend match the curve rows;
-there is no information sidebar. Major-city labels and a geographic north arrow follow the same rotated projection.
-The two explanatory lines below the station rows are removed. The map renders
-offline from bundled Natural Earth coastlines and cities.
-
-`station_path_order.json` records north-positive nominal path offsets (km) and each station’s predicted closest-approach UTC. The calculation includes Earth rotation and does not use measured D/R to align stations.
-
-`shadow_frame_positions.csv` gives positions for every verified original frame,
-including corrected curve UTC and separate source UTC. `shadow_simulation.json`
-records the prediction and model. Simulation does not change photometry, D/R,
-clock corrections or playback UTC. Nominal coverage excludes prediction/shape
-uncertainty; it is not an observed occultation classification.
-
-## Noise diagnostics
-
-**Noise diagnostics** reads saved curves without decoding images. It displays saved and guarded-baseline SNR separately, along with exposure, binning, camera evidence and available background/mask statistics.
-
-Baseline SNR is `B / sigmaB`. Native TXT noise describes PyOTE fitted readings, which may be integrated; labels identify the fit and recorded integration size. It is not automatically the original camera-frame SNR. Curve diagnostics use the saved curve sampling. The diagnostic baseline excludes D−1 s through R+1 s by default; this guard is independent of video padding. Missing D/R leaves identified-baseline statistics unavailable.
-
-Select two stations to compare their shared absolute UTC baseline. Recordings without overlap are marked unavailable. The spatial-background budget is approximate and does not isolate detector read noise; definitions and assumptions are saved in `quality_report.json`.
-
-## Outputs and troubleshooting
-
-Each run creates a new directory. Animation runs save MP4, GIF and PNG previews. Configuration runs also save `resolved_config.json`, `media_metadata.json`, `run_metadata.json`, source snapshots, input hashes and quality reports. Desktop jobs retain `run.log` and `result.json`, with results in the `media` subfolder.
-
-| Problem | Check |
-| --- | --- |
-| Exposure not found | Original recording headers, matching CameraSettings, or the advanced override |
-| UTC mismatch | Observation date, start/midpoint convention and already-applied camera offsets |
-| PyOTE mode mismatch | Matching analysis curve and result file |
-| Blank station image | Recording coverage and timestamp audit records |
-| Wrong target marker | Target column, original tracking CSV or advanced target X/Y |
-| Generation failed | The job's `run.log` and failed-run metadata |
-
-If the log reports **0 mapped real images**, compare **Curve UTC** and **Source UTC** in the log or `media/alignment_report.json`. For clock-only CSVs, **Observation date UTC** supplies the first sample's date; use the recording's actual UTC date, not the day you generate the video. A filename is only a clue: verify the internally recorded source UTC. Both verification and generation fail when no station matches. Correct the date or select the matching curve/recording; the app never shifts dates automatically. AVI has no independent source UTC and still requires its explicit frame map.
-
-See [supported fields and UTC conventions](docs/native_station_media.md) for detailed timing, source formats and result-file requirements.
-
-## Run from source
-
-Use Python 3.13 with Tk support. In the project directory:
-
-```bash
-python3 -m venv .venv
+```sh
+python3.13 -m venv .venv
 source .venv/bin/activate
 python -m pip install -e .
 python launch.py
 ```
 
-On Windows, use `py -3.13 -m venv .venv` and `.venv\Scripts\activate` for the first two commands. Check Tk with `python -m tkinter`.
+**Windows PowerShell**
 
-For a saved station configuration:
-
-```bash
-occultationvisualiser --media-config project.json
-occultationvisualiser --media-config project.json --verify-only
-occultationvisualiser --media-config project.json --quality-only
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe launch.py
 ```
+
+If no window appears, run `python -m tkinter` using the same interpreter. A small Tk test window confirms the GUI runtime is available. The language picker at the top right changes the interface. **Export language** controls the captions on the generated media.
+
+## Make your first video with a FITS sequence
+
+Open the [FITS tutorial ZIP](examples/fits-tutorial.zip), choose **Download raw file** on GitHub, and extract it into a new folder. It contains a synthetic observation for practice. Keep these three items together.
+
+| Item | Purpose |
+| --- | --- |
+| `curve.csv` | A PyMovie-format light curve with eight measurements in `signal-target` |
+| `frames/` | Eight 2D FITS exposures of 0.20 s each |
+| `project.json` | A ready-to-open station configuration for the same data |
+
+**Shortcut in 1.24.0.** Choose **Open project**, select the extracted `project.json` and start at step 4. The manual route below also works in the v1.22.1 download.
+
+1. In the main window, enter **Asteroid name** `FITS demo`, **Target star** `Demo star` and **Observation date UTC** `2026-01-15`. Use an **Animation sampling interval** of `0.2` seconds. For **Output folder**, choose a folder outside `frames/`, for example a new `exports` folder next to it.
+2. Click **Add station**, enter a station name and choose **PyMovie / PyOTE** for **Photometry format**. Select `curve.csv` under **Light curve CSV / .pymovie / LC**. In the **Original frames** row, click **FITS folder…** and select `frames/`. Check the target count column is `signal-target` and the recorded exposure is 0.20 s (200 ms), then click **Save station**.
+3. Choose **Full recording coverage**. The v1.22.1 desktop defaults to a window around disappearance (D) and reappearance (R). The practice project supplies only the measured curve, so select full coverage to use all eight samples. Select your **Export language**.
+4. Click **Verify timestamps**. For this example, the log should report **8 samples; 8 mapped real images**. The first exposure starts at 12:00:00.000 UTC and lasts 0.20 s, so its midpoint on the display is 12:00:00.100 UTC. The star field and curve share that clock.
+5. In **1.24.0**, click **Preview key frames** to inspect the curve and corresponding images. In the demo, frames 3 and 4 show a fainter target and lower measured counts. Under **Export formats**, choose MP4, GIF or both, then click **Generate**. In **v1.22.1**, click **Generate** directly after verification to create the MP4 and GIF.
+6. Click **Open output folder**. Each desktop run has its own directory. In a generation run, the `media/` subfolder contains the animation and PNGs, `alignment_report.json` records curve/image matching, and `run.log` at the run root records progress. Use **Save project** to reuse your setup. In 1.24.0, a partially filled manual project can also be saved and edited later.
+
+### Use your own observation
+
+- **FITS images.** Choose a folder of `.fit`, `.fits` or `.fts` files with one 2D exposure per file. The selected image HDU in *each* file needs `EXPTIME` in seconds and an absolute UTC time in `DATE-AVG`, `DATE-OBS` or `DATE-BEG`. `DATE-AVG` is the exposure midpoint. The desktop treats `DATE-OBS` and `DATE-BEG` as exposure start. If present, `TIMESYS` must be `UTC`. Choose **FITS HDU** in **Advanced overrides** if the file contains multiple image HDUs. For a multi-plane cube, export a sequence carrying each plane’s recorded time.
+- **Light curves and contacts.** Select **Tangra** for a Tangra CSV or a timed LC file, or **PyMovie / PyOTE** for PyMovie CSV and `.pymovie` v1. Check the selected target. To show a saved PyOTE fit, put `fit_metrics.txt` or `*.pyote_log.txt` in **Native PyOTE result TXT**. A processed `*.pyote.csv` belongs in the light-curve field. For C3/C4, select the saved curve and fit from the same reduction. The application displays the saved counts and contacts. [Curve and timing reference](docs/native_station_media.md)
+- **Other image sources.** ADV2, SER, RAVF and Tangra LC target stamps are supported. For AVI, supply the curve frame ID corresponding to AVI frame zero and select the curve timestamp convention. AVI’s image timing comes from the curve. SER requires recorded exposure evidence or a measured exposure override. [AVI configuration example](examples/avi_explicit_frames.json)
+- **Multiple stations.** Repeat **Add station** for each observer. A blank image is expected outside that station’s coverage. Use **D/R event windows** to show the measured event at each site or **Custom start/end UTC** to crop the plot. For an observation crossing midnight, supply the full following date on the end time. To add the optional shadow map, load one Occult prediction and enter each site's coordinates. [Four-station configuration](examples/four_stations.json) · [Example Occult prediction](examples/altona_20260912.occelmnt)
+- **Noise diagnostics.** With a saved curve, click **Noise diagnostics** to inspect the recorded signal-to-noise ratio and the baseline estimate. A pairwise comparison uses the stations’ shared UTC coverage. [Diagnostic definitions](docs/native_station_media.md#baseline-snr-labels)
+
+## Open a completed analysis in 1.24.0
+
+1. Choose **Import analysis run…** and select the specific completed native reduction directory. This route takes a historical SER run or a current calibrated SER/ADV run. For a folder of FITS frames, use **Add station** as in the tutorial above.
+2. Choose `raw` for the adopted curve in a current calibrated run. For a historical reduction, choose the saved `raw`, `C3` or `C4` result you intend to display. If the original recording moved, select its byte-identical copy in **Relocated recording**.
+3. After import, check the station and target, choose a presentation range and run **Preview key frames**. The imported target, date and scientific settings are locked to the verified evidence. Save the project to retain your display settings. Import opens one reduction as a project; for several stations, add further stations manually or open an existing multi-station configuration. [Analysis input contract](docs/event_delivery_workflow.md#input-contract-and-boundaries)
+
+## Generate a report and prepare station emails in 1.24.0
+
+For a RASNZ workbook, gather the reviewed observation evidence JSON, the external `occultation_report.py` tool with its templates, and a Python interpreter that can run that tool. Choose an output folder outside the evidence and tool folders.
+
+1. Open **Reports and delivery…**. Select your evidence file, report generator, Python interpreter and output folder. Click **Inspect missing fields**. Check the observation outcome and any supplied final D/R times.
+2. Resolve required fields in the evidence file, inspect again and click **Generate and verify report**. Open the generated workbook for content review. Verification checks the original workbook format.
+3. To prepare email files, open **Prepare delivery package…**. Select a reviewed station delivery manifest, the current report verifier, and an output location. Click **Build and verify package**, then **Open output folder**. Inspect the local EML files and workbook attachments before sending them yourself. [Report workflow and CLI examples](docs/event_delivery_workflow.md#reviewed-local-email-packages-v1240)
+
+## Command-line workflows
+
+The examples use the 1.24.0 source environment. Replace `extracted/project.json` with the actual path to the example or your completed project. On Windows, use `.\.venv\Scripts\python.exe` for `python` if the environment is inactive.
+
+```sh
+python launch.py --open-project extracted/project.json
+python launch.py --media-config extracted/project.json --verify-only
+python launch.py --media-config extracted/project.json --preview-only
+python launch.py --media-config extracted/project.json --formats mp4 gif
+```
+
+Run `python launch.py --help` to list workflows. Each workflow has its own help, for example `python launch.py --import-analysis --help`. [Configuration fields](docs/native_station_media.md#configuration) · [Import and reporting commands](docs/event_delivery_workflow.md#command-line)
+
+## If the output looks wrong
+
+| Symptom | What to check |
+| --- | --- |
+| **0 mapped real images** | Compare **Curve UTC** and **Source UTC** in the log or `media/alignment_report.json`. For a CSV containing time-of-day only, use the recording’s actual UTC date. Check whether each timestamp denotes exposure start or midpoint. |
+| The FITS folder is rejected | Inspect the image HDU’s `EXPTIME` and time keyword on each frame. Frame times must increase in the natural filename order. Keep exported media in a separate directory. |
+| The target marker follows the wrong star | Confirm the selected PyMovie `signal-…` column and, for a moving target, supply its matching original tracking CSV. |
+| A saved project reports changed evidence | Locate the original, byte-identical recording or reimport the completed reduction that produced the files you want to use. |
+| The preview has frames but no video file | **Preview key frames** writes PNGs. Click **Generate** to write the selected animation formats in a new run directory. |
+| The report is still a draft | Use **Inspect missing fields** on the evidence JSON and review the reported errors. A verified workbook and a reviewed email-package manifest are separate inputs in the delivery workflow. |
 
 ## Development
 
-```bash
-python -m unittest discover -s tests -v
-python launch.py --self-test
-python -m pip install -e ".[build]"
-```
-
-Run `Build-Windows.bat` or `Build-Mac.command` on the target platform. The Mac script builds for the running Python architecture (arm64 on M-series Macs). To explicitly build Intel, run `python3 build_tools/create_macos_env.py --architecture x86_64` with a universal2 Python. Apple Silicon builds compile the included, pinned ADVCore source and include its MPL notice; ADV2 support is native too. Source-only ARM runs can use `python build_tools/prepare_adv_bundle.py` followed by `PYTHONPATH=build_vendor python launch.py`. The supported build runtime is Python 3.13 with Tcl/Tk 8.6; the drag-and-drop dependency is pinned to its compatible version. Release tags trigger Windows/macOS packaging and frozen-app self-tests through GitHub Actions. Archives include both user guides, example configurations and artwork.
-
-See [CHANGELOG.md](CHANGELOG.md) for releases and [THIRD_PARTY.md](THIRD_PARTY.md) for dependency licenses. The previous `occultation-media` commands and Python import `occultation_media` remain compatible.
-
-### Input help / 输入提示
-
-Hover over an input or its label for a moment (or focus it with Tab) to see supported formats, required/optional conditions and where to find the file. Help follows the UI language. Press Escape or move away to dismiss.
-
-将鼠标停在输入框或标签上片刻（也可按 Tab 聚焦），即可查看支持格式、必填/可选条件以及文件所在位置。提示随界面中英文切换；移开鼠标或按 Esc 关闭。
-
-The interface starts in English. Use the top-right language selector for Chinese; opening a saved project restores its saved interface language.
-界面默认英文；右上角可切换中文，打开项目时恢复项目保存的界面语言。
+Run `python -m unittest discover -s tests -v` and `python launch.py --self-test` from an environment with the project installed. To build a standalone app, install `python -m pip install -e ".[build]"` and run `Build-Windows.bat` or `Build-Mac.command` on the target platform. The supported build runtime is Python 3.13 with Tcl/Tk 8.6. Apple Silicon source checkouts using ADV2 can run `python build_tools/prepare_adv_bundle.py`, then `PYTHONPATH=build_vendor python launch.py`. [Release history](CHANGELOG.md) · [Third-party licenses](THIRD_PARTY.md)
